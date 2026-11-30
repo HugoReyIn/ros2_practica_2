@@ -85,16 +85,15 @@ Con la cámara ya publicando, en otra terminal:
 ros2 run practica_2 recolector_imagenes
 ```
 
-El nodo guarda las imágenes en `imagenes/imagen_00.png … imagen_09.png`, en una carpeta relativa al directorio desde el que se lanza. Cuando completa las 10, se cierra solo.
+Se abre una ventana con la imagen de la cámara. Cada vez que pulsas la **barra espaciadora** (con la ventana seleccionada), el nodo guarda el fotograma actual en `imagenes/imagen_00.png … imagen_09.png`, en una carpeta relativa al directorio desde el que se lanza. Cuando completa las 10, se cierra solo.
 
 **Cómo se asegura de que las imágenes son distintas** (`DetectorCambios`):
 
 1. Cada fotograma se pasa a escala de grises y se le aplica un desenfoque gaussiano (núcleo 21×21) para eliminar el ruido del sensor.
 2. Se calcula la diferencia absoluta con la última imagen guardada y se umbraliza: un píxel cuenta como cambiado si difiere más de **25** niveles.
-3. La imagen solo se guarda si ha cambiado más del **15 %** de los píxeles.
-4. Además, entre dos capturas deben pasar al menos **3 s**, medidos con la marca de tiempo de la cabecera del mensaje. Así hay tiempo para mover la cámara o cambiar la escena.
+3. La imagen solo se guarda si ha cambiado más del **15 %** de los píxeles. Si no, el nodo avisa de que es demasiado parecida y no la guarda: cambia la escena y vuelve a pulsar.
 
-Estos valores son constantes con nombre al principio de `detector_cambios.py` y `recolector_imagenes.py`.
+Estos valores son constantes con nombre al principio de `detector_cambios.py`.
 
 ### 3. Calibrar la cámara
 
