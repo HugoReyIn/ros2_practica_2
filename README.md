@@ -1,17 +1,22 @@
 # Práctica 2 — Ingesta, calibración y procesamiento de imágenes con ROS 2
 
-Paquete de ROS 2 Jazzy para recibir imágenes de una cámara con `usb_cam`, calibrarla con `camera_calibration` y aplicar la calibración con OpenCV usando `cv_bridge`.
+Paquete de ROS 2 Jazzy (`practica_2`) que:
 
-**Autores:** Hugo · Xabier
+1. Publica las imágenes de una cámara USB con `usb_cam` y las muestra con `rqt_image_view`.
+2. Se suscribe a ese topic y guarda en disco **10 imágenes distintas entre sí**.
+3. Calibra la cámara con `camera_calibration` y un tablero de ajedrez.
+4. Aplica la calibración a cada fotograma con OpenCV (`cv_bridge` + `cv2.undistort`) y publica la imagen corregida.
+
+**Autores:** Hugo Rey y Xabier Urrutia
 
 ---
 
 ## Requisitos
 
 - Entorno Docker de la asignatura (ROS 2 Jazzy + VS Code)
-- Paquetes de ROS 2: `usb_cam`, `camera_calibration`, `cv_bridge`
-- OpenCV (`python3-opencv`)
-- Tablero de ajedrez para la calibración
+- Paquetes de ROS 2: `usb_cam`, `rqt_image_view`, `camera_calibration`, `cv_bridge`
+- Python: `python3-opencv`, `python3-yaml`, `numpy`
+- Una cámara USB y un tablero de ajedrez impreso
 
 Para arrancar el entorno:
 
@@ -22,95 +27,140 @@ lab.bat iniciar         # Windows
 
 ---
 
-## Reparto de tareas
+## Estructura del paquete
 
-### Parte 1: Requisitos
-
-| Responsable | Tarea | Subtareas | Estado |
-|---|---|---|---|
-| **Hugo** | **1. Publicador de imágenes** | Crear el paquete (`package.xml`, `setup.py`, entry points) · parámetros de `usb_cam` en `config/` · launch file · comprobar con `rqt_graph` y `ros2 topic hz` | [ ] |
-| **Hugo** | **2. Suscriptor e ingesta** | Nodo `ImageCollector` · suscriptor al topic de imagen · filtro para que las 10 imágenes sean distintas (diferencia entre fotogramas / MSE con umbral) · guardado en disco | `[ ] |
-| **Xabier** | **3. Calibración** | Calibrar con `cameracalibrator` y el tablero · guardar el `.yaml` en `config/` · documentar el procedimiento | [ ] |
-| **Xabier** | **4. Aplicar la calibración** | Nodo `CalibrationApplier` · cargar los parámetros del `.yaml` · convertir `Image` → OpenCV con `cv_bridge` · aplicar `cv2.undistort` y publicar o mostrar la imagen corregida | [ ] |
-
-**Orden recomendado:** Hugo hace primero la tarea 1, porque bloquea al resto. Mientras tanto, Xabier puede calibrar lanzando `usb_cam` a mano (`ros2 run usb_cam usb_cam_node_exe`). Después cada uno sigue con su tarea difícil en paralelo.
+```
+practica_2/
+├── practica_2/
+│   ├── __init__.py
+│   ├── recolector_imagenes.py     # Nodo que captura 10 imágenes distintas
+│   ├── detector_cambios.py        # Decide si dos imágenes son distintas
+│   ├── guardado_imagenes.py       # Escribe las imágenes en disco
+│   └── aplicador_calibracion.py   # Nodo que corrige la distorsión
+├── launch/
+│   └── camara.launch.py           # usb_cam + rqt_image_view
+├── config/
+│   └── calibracion_camara.yaml    # Resultado de la calibración
+├── resource/practica_2
+├── package.xml
+├── setup.py
+└── setup.cfg
+```
 
 ---
 
-## Estructura prevista
+## Compilación
 
-```
-<nombre_paquete>/
-├── <nombre_paquete>/
-│   ├── __init__.py
-│   ├── image_collector.py        # Tarea 2 (Hugo)
-│   └── calibration_applier.py    # Tarea 4 (Xabier)
-├── launch/
-│   ├── camera.launch.py          # Tarea 1 (Hugo)
-│   └── full_pipeline.launch.py   # Cierre (Xabier)
-├── config/
-│   ├── usb_cam_params.yaml       # Xabier
-│   └── camera_calibration.yaml   # Tarea 3 (Xabier)
-├── images/                       # Salida de la tarea 2
-├── package.xml
-├── setup.py
-└── README.md
+Desde la raíz del workspace:
+
+```bash
+colcon build --packages-select practica_2
+source install/setup.bash
 ```
 
 ---
 
 ## Uso
 
+### 1. Publicar las imágenes de la cámara
+
 ```bash
-# Compilar
-colcon build --packages-select <nombre_paquete>
-source install/setup.bash
-
-# 1. Publicar imágenes de la cámara
-ros2 launch <nombre_paquete> camera.launch.py
-
-# 2. Capturar 10 imágenes distintas
-ros2 run <nombre_paquete> image_collector
-
-# 3. Calibrar (ajustar --size y --square al tablero real)
-ros2 run camera_calibration cameracalibrator \
-  --size 8x6 --square 0.025 \
-  --ros-args -r image:=/image_raw -p camera:=/camera
-
-# 4. Aplicar la calibración
-ros2 run <nombre_paquete> calibration_applier
+ros2 launch practica_2 camara.launch.py
 ```
+
+Arranca `usb_cam` en el namespace `usb_cam`, que publica en `/usb_cam/image_raw`, y abre `rqt_image_view` sobre ese topic.
+
+Para comprobar que funciona:
+
+```bash
+ros2 topic hz /usb_cam/image_raw
+rqt_graph
+```
+
+### 2. Capturar 10 imágenes distintas
+
+Con la cámara ya publicando, en otra terminal:
+
+```bash
+ros2 run practica_2 recolector_imagenes
+```
+
+El nodo guarda las imágenes en `imagenes/imagen_00.png … imagen_09.png`, en una carpeta relativa al directorio desde el que se lanza. Cuando completa las 10, se cierra solo.
+
+**Cómo se asegura de que las imágenes son distintas** (`DetectorCambios`):
+
+1. Cada fotograma se pasa a escala de grises y se le aplica un desenfoque gaussiano (núcleo 21×21) para eliminar el ruido del sensor.
+2. Se calcula la diferencia absoluta con la última imagen guardada y se umbraliza: un píxel cuenta como cambiado si difiere más de **25** niveles.
+3. La imagen solo se guarda si ha cambiado más del **15 %** de los píxeles.
+4. Además, entre dos capturas deben pasar al menos **3 s**, medidos con la marca de tiempo de la cabecera del mensaje. Así hay tiempo para mover la cámara o cambiar la escena.
+
+Estos valores son constantes con nombre al principio de `detector_cambios.py` y `recolector_imagenes.py`.
+
+### 3. Calibrar la cámara
+
+Cierra antes la ventana de `rqt_image_view` (tapa el calibrador). Ajusta `--size` (esquinas
+interiores) y `--square` (lado de la casilla en metros) a tu tablero:
+
+```bash
+ros2 run camera_calibration cameracalibrator --size 8x6 --square 0.025 \
+  --no-service-check --ros-args -r image:=/usb_cam/image_raw
+```
+
+`--no-service-check` evita el error `no camera service available`, ya que el resultado se guarda
+a mano en lugar de enviarlo a la cámara.
+
+Mueve el tablero por toda la imagen hasta que X, Y, Size y Skew estén en verde, pulsa
+**CALIBRATE** y después **SAVE**. Luego, desde la carpeta del paquete:
+
+```bash
+mkdir -p config
+tar -xzf /tmp/calibrationdata.tar.gz -C /tmp ost.yaml
+cp /tmp/ost.yaml config/calibracion_camara.yaml
+```
+
+### 4. Aplicar la calibración
+
+Con la cámara publicando, desde el directorio que contiene `config/`:
+
+```bash
+ros2 run practica_2 aplicador_calibracion
+```
+
+El nodo:
+
+- lee `camera_matrix` y `distortion_coefficients` de `config/calibracion_camara.yaml`,
+- convierte cada `sensor_msgs/Image` a OpenCV con `cv_bridge`,
+- corrige la distorsión con `cv2.undistort`,
+- y publica el resultado en `/usb_cam/image_corregida`, conservando la cabecera original.
+
+Para ver la imagen corregida:
+
+```bash
+ros2 run rqt_image_view rqt_image_view /usb_cam/image_corregida
+```
+
+---
+
+## Nodos y topics
+
+| Nodo | Suscribe | Publica |
+|---|---|---|
+| `usb_cam` | — | `/usb_cam/image_raw` |
+| `recolector_imagenes` | `/usb_cam/image_raw` | — (escribe PNG en `imagenes/`) |
+| `aplicador_calibracion` | `/usb_cam/image_raw` | `/usb_cam/image_corregida` |
 
 ---
 
 ## Normas de código
 
-- Programación orientada a objetos, código limpio y bien estructurado
-- Docstrings en todas las clases y funciones, y comentarios que expliquen el porqué (no los triviales)
+- Programación orientada a objetos, con responsabilidades separadas: recolector, detector y guardador
+- Docstrings en todas las clases y funciones, y comentarios que explican el porqué
 - Type hints en parámetros, retornos y atributos
-- PEP-8:
-  - `variables_y_funciones` en minúsculas con barra baja
-  - `NombresDeClases` en PascalCase
-  - `_metodos_privados` con barra baja delante
-  - Sin números mágicos: umbrales, rutas y números de imágenes como constantes con nombre
+- PEP-8: `snake_case` para variables y funciones, `PascalCase` para clases, `_privados` con barra baja
+- Sin números mágicos: umbrales, rutas, topics y número de imágenes como constantes con nombre
 
 ---
 
-## Flujo de trabajo con Git
+## Licencia
 
-> La nota es individual y se calcula **solo a partir de los commits** de cada uno.
-
-1. **Identidad:** cada uno configura `git config user.name` y `git config user.email` con el email de su cuenta de GitHub.
-2. **Ramas:** una por tarea (`feature/image-collector`, `feature/calibration`, `feature/calibration-applier`…).
-3. **Integración:** Pull Request a `main`; cada uno sube su propio trabajo.
-4. **Commits pequeños y descriptivos**, por ejemplo:
-   - `feat: esqueleto del nodo ImageCollector`
-   - `feat: filtro de imágenes duplicadas por MSE`
-   - `docs: docstrings y type hints en ImageCollector`
-5. **Fecha límite:** ningún commit después del plazo, ni siquiera para arreglar el README. Si no, cuenta como entrega tardía.
-
----
-
-## Entrega
-
-Solo la URL del repositorio de GitHub. Hay que comprobar que el equipo docente puede acceder y que no hay contribuidores externos al grupo.
+Apache-2.0
