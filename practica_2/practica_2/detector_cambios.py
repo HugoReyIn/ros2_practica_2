@@ -14,7 +14,7 @@ import numpy as np
 UMBRAL_DIFERENCIA_PIXEL: int = 25
 
 # Fracción mínima de píxeles cambiados para considerar que la imagen es distinta
-PROPORCION_MINIMA_CAMBIO: float = 0.05
+PROPORCION_MINIMA_CAMBIO: float = 0.15
 
 # Tamaño del núcleo del desenfoque gaussiano.
 TAMANO_NUCLEO_DESENFOQUE: Tuple[int, int] = (21, 21)

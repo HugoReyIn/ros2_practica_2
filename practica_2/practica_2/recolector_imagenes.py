@@ -27,8 +27,9 @@ TAMANO_COLA: int = 10
 # Número de imágenes distintas que hay que capturar
 NUMERO_IMAGENES: int = 10
 
-# Tiempo mínimo entre dos capturas, en segundos.
-INTERVALO_MINIMO_SEGUNDOS: float = 1.0
+# Tiempo mínimo entre dos capturas, en segundos. Da tiempo a cambiar la escena
+# entre capturas y evita guardar dos fotogramas casi iguales seguidos.
+INTERVALO_MINIMO_SEGUNDOS: float = 3.0
 
 # Codificación de la imagen de OpenCV: BGR de 8 bits
 CODIFICACION_OPENCV: str = "bgr8"
