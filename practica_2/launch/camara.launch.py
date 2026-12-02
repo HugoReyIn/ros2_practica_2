@@ -1,21 +1,17 @@
 """
 Camara.launch.py
 
-Tarea 1: arranca el publicador de imágenes de usb_cam y el visor rqt_image_view
-para mostrar las imágenes de la cámara.
+Arranca el publicador de imágenes de usb_cam y el visor rqt_image_view para mostrar las imágenes de la cámara.
 """
 
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
-# Espacio de nombres de la cámara. usb_cam publica en "image_raw" (relativo),
-# así que el topic final es /usb_cam/image_raw, el mismo del ejemplo de clase
-# consumir_datos_camara.py
+# Espacio de nombres de la cámara. usb_cam publica en "image_raw", así que el topic final es /usb_cam/image_raw
 ESPACIO_NOMBRES_CAMARA: str = "usb_cam"
 TOPIC_IMAGEN: str = f"/{ESPACIO_NOMBRES_CAMARA}/image_raw"
 
-# Configuración de la captura. Se usa MJPEG (comprimido) porque en YUYV
-# (sin comprimir) los fotogramas llegan incompletos si el ancho de banda USB es limitado
+# Configuración de la captura. Usamos MJPEG (comprimido) porque en YUYV (sin comprimir) los fotogramas llegan incompletos si el ancho de banda USB es limitado
 DISPOSITIVO_VIDEO: str = "/dev/video0"
 FORMATO_PIXEL: str = "mjpeg2rgb"
 ANCHO_IMAGEN: int = 640

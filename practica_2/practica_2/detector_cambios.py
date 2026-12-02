@@ -9,7 +9,7 @@ from typing import Tuple
 import cv2
 import numpy as np
 
-# Diferencia de intensidad (0-255) a partir de la cual un píxel se considera cambiado.
+# Diferencia de intensidad a partir de la cual un píxel se considera cambiado.
 # Por debajo, la diferencia se atribuye al ruido del sensor.
 UMBRAL_DIFERENCIA_PIXEL: int = 25
 
@@ -29,15 +29,12 @@ VALOR_MASCARA: int = 255
 class DetectorCambios:
     """Compara dos imágenes y decide si la escena ha cambiado entre ellas."""
 
-    def __init__(self, umbral_diferencia_pixel: int = UMBRAL_DIFERENCIA_PIXEL,
-                 proporcion_minima_cambio: float = PROPORCION_MINIMA_CAMBIO) -> None:
+    def __init__(self, umbral_diferencia_pixel: int = UMBRAL_DIFERENCIA_PIXEL, proporcion_minima_cambio: float = PROPORCION_MINIMA_CAMBIO) -> None:
         """Inicia el detector con sus umbrales.
 
         Args:
-            umbral_diferencia_pixel: Diferencia de intensidad (0-255) para considerar
-                que un píxel ha cambiado.
-            proporcion_minima_cambio: Fracción de píxeles cambiados (0-1) a partir de
-                la cual las imágenes se consideran distintas.
+            umbral_diferencia_pixel: Diferencia de intensidad para considerar que un píxel ha cambiado.
+            proporcion_minima_cambio: Fracción de píxeles cambiados a partir de la cual las imágenes se consideran distintas.
         """
         self.umbral_diferencia_pixel = umbral_diferencia_pixel
         self.proporcion_minima_cambio = proporcion_minima_cambio
@@ -58,8 +55,7 @@ class DetectorCambios:
         gris = cv2.cvtColor(imagen, cv2.COLOR_BGR2GRAY)
         return cv2.GaussianBlur(gris, TAMANO_NUCLEO_DESENFOQUE, DESVIACION_DESENFOQUE)
 
-    def es_distinta(self, anterior_preprocesada: np.ndarray,
-                    actual_preprocesada: np.ndarray) -> bool:
+    def es_distinta(self, anterior_preprocesada: np.ndarray, actual_preprocesada: np.ndarray) -> bool:
         """Comprueba si la proporción de píxeles cambiados supera el umbral.
 
         Se umbraliza cada píxel en lugar de usar la diferencia media para que un
@@ -74,7 +70,6 @@ class DetectorCambios:
             False en caso contrario.
         """
         diferencia = cv2.absdiff(anterior_preprocesada, actual_preprocesada)
-        _, mascara = cv2.threshold(diferencia, self.umbral_diferencia_pixel,
-                                   VALOR_MASCARA, cv2.THRESH_BINARY)
+        _, mascara = cv2.threshold(diferencia, self.umbral_diferencia_pixel, VALOR_MASCARA, cv2.THRESH_BINARY)
         proporcion_cambiada = cv2.countNonZero(mascara) / mascara.size
         return proporcion_cambiada > self.proporcion_minima_cambio

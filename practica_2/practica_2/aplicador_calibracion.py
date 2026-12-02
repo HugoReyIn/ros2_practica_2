@@ -47,8 +47,7 @@ class AplicadorCalibracion(Node):
         """
         super().__init__(NODO)
         self._puente = CvBridge()
-        self._matriz_camara, self._coeficientes_distorsion = self._cargar_calibracion(
-            ruta_calibracion)
+        self._matriz_camara, self._coeficientes_distorsion = self._cargar_calibracion(ruta_calibracion)
 
         self.create_subscription(Image, TOPIC_IMAGEN, self._imagen_recibida, TAMANO_COLA)
         self._publicador = self.create_publisher(Image, TOPIC_CORREGIDA, TAMANO_COLA)
@@ -97,7 +96,7 @@ def main() -> None:
     try:
         rclpy.spin(nodo)
     except (KeyboardInterrupt, ExternalShutdownException):
-        pass  # Cierre normal con Ctrl+C
+        pass
     finally:
         nodo.destroy_node()
         rclpy.try_shutdown()

@@ -35,7 +35,7 @@ CODIFICACION_OPENCV: str = "bgr8"
 # Ventana donde se muestra la cámara y se leen las teclas
 VENTANA: str = "Recolector de imagenes (ESPACIO = capturar)"
 
-# Cada cuánto se refresca la ventana y se lee el teclado, en segundos (~30 fps)
+# Cada cuánto se refresca la ventana y se lee el teclado, en segundos
 PERIODO_VENTANA_SEGUNDOS: float = 0.03
 
 # Milisegundos que cv2.waitKey espera una tecla. Mínimo para no bloquear el nodo
@@ -66,11 +66,8 @@ class RecolectorImagenes(Node):
         self._ultima_preprocesada: Optional[np.ndarray] = None
 
         self.create_subscription(Image, TOPIC_IMAGEN, self._imagen_recibida, TAMANO_COLA)
-        # La ventana se refresca con un temporizador para que imshow y waitKey se
-        # ejecuten en el mismo hilo que el resto de callbacks del nodo
         self.create_timer(PERIODO_VENTANA_SEGUNDOS, self._actualizar_ventana)
-        self.get_logger().info(
-            f"Escuchando {TOPIC_IMAGEN}. Pulsa ESPACIO en la ventana para capturar")
+        self.get_logger().info(f"Escuchando {TOPIC_IMAGEN}. Pulsa ESPACIO en la ventana para capturar")
 
     @property
     def completado(self) -> bool:
@@ -83,8 +80,7 @@ class RecolectorImagenes(Node):
         Args:
             mensaje: Imagen publicada por usb_cam.
         """
-        self._imagen_actual = self._puente.imgmsg_to_cv2(
-            mensaje, desired_encoding=CODIFICACION_OPENCV)
+        self._imagen_actual = self._puente.imgmsg_to_cv2(mensaje, desired_encoding=CODIFICACION_OPENCV)
 
     def _actualizar_ventana(self) -> None:
         """Muestra el fotograma actual y captura si se ha pulsado la barra espaciadora."""
@@ -92,7 +88,6 @@ class RecolectorImagenes(Node):
             return
 
         cv2.imshow(VENTANA, self._imagen_actual)
-        # waitKey es lo que procesa los eventos de la ventana; sin él no se dibuja
         if cv2.waitKey(ESPERA_TECLA_MS) == TECLA_CAPTURA:
             self._capturar()
 
@@ -113,8 +108,7 @@ class RecolectorImagenes(Node):
         ruta = self._guardador.guardar(self._imagenes_guardadas, imagen)
         self._imagenes_guardadas += 1
         self._ultima_preprocesada = preprocesada
-        self.get_logger().info(
-            f"Imagen {self._imagenes_guardadas}/{self._numero_imagenes} guardada en {ruta}")
+        self.get_logger().info(f"Imagen {self._imagenes_guardadas}/{self._numero_imagenes} guardada en {ruta}")
 
 
 def main() -> None:
@@ -127,7 +121,7 @@ def main() -> None:
             rclpy.spin_once(nodo)
         nodo.get_logger().info("Captura completada")
     except (KeyboardInterrupt, ExternalShutdownException):
-        pass  # Cierre normal con Ctrl+C
+        pass
     finally:
         cv2.destroyAllWindows()
         nodo.destroy_node()
